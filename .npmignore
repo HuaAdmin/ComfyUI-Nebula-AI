@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+config.json
+models_cache.json
+tests/
+.github/
+.comfyignore
+*.tgz
