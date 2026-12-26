@@ -1,0 +1,23 @@
+[project]
+name = "nebula-ai"
+description = "Official Nebula AI Studio custom nodes for ComfyUI — Nano Banana, GPT Image, Muse Image, Veo 3.1, Muse Video, Omni Flash, MiniMax H3, Seedance, Prompt Optimization, Inpainting, Cutout, 4-Layer Split, and Vector SVG."
+version = "1.0.0"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+dependencies = [
+    "requests>=2.28.0",
+    "Pillow>=9.0.0",
+]
+classifiers = [
+    "Operating System :: OS Independent",
+]
+
+[project.urls]
+Repository = "https://github.com/HuaAdmin/ComfyUI-Nebula-AI"
+Documentation = "https://github.com/HuaAdmin/ComfyUI-Nebula-AI#readme"
+"Bug Tracker" = "https://github.com/HuaAdmin/ComfyUI-Nebula-AI/issues"
+
+[tool.comfy]
+PublisherId = "huaadmin"
+DisplayName = "Nebula AI Studio"
+requires-comfyui = ">=0.3.0"

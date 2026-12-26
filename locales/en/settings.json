@@ -1,0 +1,18 @@
+{
+  "NebulaAI_ApiKey": {
+    "name": "Nebula API Key (nb_sk_live_...)",
+    "tooltip": "Saved safely to local config.json inside the custom node folder — never leaked in exported workflow JSON."
+  },
+  "NebulaAI_BaseUrl": {
+    "name": "Nebula Base URL",
+    "tooltip": "Default official URL is https://ainebula.cc. Change if connecting to a self-hosted instance."
+  },
+  "NebulaAI_TimeoutSec": {
+    "name": "Task Wait Timeout (seconds)",
+    "tooltip": "Maximum polling timeout per task (default 300s; 600s recommended for long videos)."
+  },
+  "NebulaAI_AutoRefreshModels": {
+    "name": "Auto-sync Cloud Models on Startup",
+    "tooltip": "Automatically fetch the latest enabled Nebula models when ComfyUI opens."
+  }
+}

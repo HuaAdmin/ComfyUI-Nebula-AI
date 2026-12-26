@@ -1,0 +1,21 @@
+# Local secrets & runtime cache (NEVER commit!)
+config.json
+models_cache.json
+.env
+*.local.json
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Node / OS
+node_modules/
+npm-debug.log*
+.DS_Store
+Thumbs.db
+*.tgz

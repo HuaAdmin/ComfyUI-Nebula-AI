@@ -1,0 +1,59 @@
+{
+  "last_node_id": 2,
+  "last_link_id": 1,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "NebulaImageGenerate",
+      "pos": [120, 140],
+      "size": [420, 420],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        { "name": "images", "type": "IMAGE", "links": [1], "slot_index": 0 },
+        { "name": "masks", "type": "MASK", "links": null },
+        { "name": "svg_text", "type": "STRING", "links": null },
+        { "name": "task_info", "type": "STRING", "links": null }
+      ],
+      "properties": { "Node name for S&R": "NebulaImageGenerate" },
+      "widgets_values": [
+        "gemini-nano-banana-3",
+        "极简新中式青瓷茶杯商业棚拍，温润釉面与袅袅热气，天然胡桃木茶盘，柔和45度侧逆光，85mm f/1.8浅景深，留白海报构图",
+        "auto",
+        "3:4",
+        "2K",
+        1,
+        1024,
+        "randomize",
+        false,
+        "",
+        "auto",
+        false
+      ]
+    },
+    {
+      "id": 2,
+      "type": "SaveImage",
+      "pos": [610, 140],
+      "size": [340, 380],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        { "name": "images", "type": "IMAGE", "link": 1 }
+      ],
+      "outputs": [],
+      "properties": { "Node name for S&R": "SaveImage" },
+      "widgets_values": ["Nebula_T2I"]
+    }
+  ],
+  "links": [
+    [1, 1, 0, 2, 0, "IMAGE"]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {},
+  "version": 0.4
+}

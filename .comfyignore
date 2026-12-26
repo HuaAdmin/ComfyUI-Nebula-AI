@@ -1,0 +1,10 @@
+# Exclude development, test, and npm-only files when publishing to Comfy Registry
+tests/
+docs/
+bin/
+package.json
+package-lock.json
+.github/
+config.json
+models_cache.json
+*.tgz

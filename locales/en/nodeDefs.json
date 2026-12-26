@@ -1,0 +1,42 @@
+{
+  "NebulaImageGenerate": {
+    "display_name": "🌌 Nebula Image Generate",
+    "description": "Generate and edit images with Nebula AI Studio models (Nano Banana, GPT Image, Muse Image, Grok). Supports T2I, multi-reference I2I, inpainting, cutout, 4-layer split, and SVG."
+  },
+  "NebulaImageEdit": {
+    "display_name": "🎨 Nebula Image Edit / Inpaint / Cutout",
+    "description": "Streamlined node for I2I editing, MaskEditor inpainting, transparent cutout, and 4-layer poster split."
+  },
+  "NebulaVideoGenerate": {
+    "display_name": "🎬 Nebula Video Generate",
+    "description": "Generate cinematic AI videos with Veo 3.1, Muse Video v2, Omni Flash, MiniMax H3, and Seedance. Outputs native VIDEO compatible with SaveVideo plus inline playback."
+  },
+  "NebulaPromptOptimize": {
+    "display_name": "✨ Nebula Prompt Optimize",
+    "description": "Upgrade draft ideas (and optional reference images) into studio-grade photography or video storyboard prompts."
+  },
+  "NebulaImagePack": {
+    "display_name": "📦 Nebula Reference Image Pack",
+    "description": "Pack multiple reference images of arbitrary aspect ratios without cropping or resizing."
+  },
+  "NebulaLayerUnpack": {
+    "display_name": "🧩 Nebula 4-Layer Unpack",
+    "description": "Split a 4-layer poster decomposition batch into individual background, subject, effects, and text layers with alpha masks."
+  },
+  "NebulaSaveSVG": {
+    "display_name": "💾 Nebula Save SVG",
+    "description": "Save generated SVG vector markup to ComfyUI output/nebula_svg/."
+  },
+  "NebulaConfig": {
+    "display_name": "🔑 Nebula API Config (Optional)",
+    "description": "Optional per-workflow API key / base URL override. For everyday use, configure once in ComfyUI Settings."
+  },
+  "NebulaAccountStatus": {
+    "display_name": "💰 Nebula Account Status",
+    "description": "Check Nebula credit balance, frozen credits, and available concurrency slots."
+  },
+  "NebulaCostEstimate": {
+    "display_name": "🧮 Nebula Cost Estimate",
+    "description": "Validate parameters and calculate credit cost before running a task (zero charge)."
+  }
+}

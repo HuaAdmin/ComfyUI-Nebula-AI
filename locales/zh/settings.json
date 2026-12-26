@@ -1,0 +1,18 @@
+{
+  "NebulaAI_ApiKey": {
+    "name": "Nebula API 密钥 (nb_sk_live_...)",
+    "tooltip": "只需在设置中填一次即可全局生效，保存在插件本地 config.json 中，导出工作流不会泄露密钥。"
+  },
+  "NebulaAI_BaseUrl": {
+    "name": "Nebula 站点根地址 (Base URL)",
+    "tooltip": "默认官方地址为 https://ainebula.cc，自建站点请填自己的域名。"
+  },
+  "NebulaAI_TimeoutSec": {
+    "name": "任务最长等待秒数",
+    "tooltip": "生图/生视频云端轮询等待上限（默认 300 秒，长视频推荐 600 秒）。"
+  },
+  "NebulaAI_AutoRefreshModels": {
+    "name": "启动时自动同步云端最新模型",
+    "tooltip": "开启后每次启动 ComfyUI 自动同步 Nebula 后台最新上架模型列表。"
+  }
+}

@@ -1,0 +1,149 @@
+{
+  "NebulaImageGenerate": {
+    "display_name": "🌌 Nebula 文生图 / 图生图",
+    "description": "调用 Nebula AI Studio 全系列图像模型，支持文生图、多参考图融合、局部蒙版重绘、透明抠图、四图层拆解与矢量 SVG。",
+    "inputs": {
+      "model": { "name": "生图模型" },
+      "prompt": { "name": "画面提示词" },
+      "task_mode": {
+        "name": "创作模式",
+        "options": {
+          "auto": "自动判定 (auto)",
+          "t2i": "文生图 (t2i)",
+          "i2i": "图生图 / 多图融合 (i2i)",
+          "inpaint": "蒙版局部重绘 (inpaint)",
+          "cutout": "透明主体抠图 (cutout)",
+          "layer_split": "海报四图层拆解 (layer_split)",
+          "svg": "分层矢量 SVG (svg)",
+          "v2i": "视频抽帧生图 (v2i)"
+        }
+      },
+      "aspect_ratio": { "name": "画幅比例" },
+      "resolution": { "name": "清晰度档位" },
+      "batch_size": { "name": "生成张数" },
+      "seed": { "name": "随机种子 (缓存控制)" },
+      "image_1": { "name": "参考图 1" },
+      "image_2": { "name": "参考图 2" },
+      "image_3": { "name": "参考图 3" },
+      "image_4": { "name": "参考图 4" },
+      "ref_images": { "name": "参考图批次" },
+      "image_pack": { "name": "多尺寸参考图包" },
+      "mask": { "name": "重绘蒙版" },
+      "invert_mask": { "name": "反转蒙版" },
+      "custom_size": { "name": "自定义像素宽高" },
+      "output_format": { "name": "输出格式" },
+      "optimize_prompt": { "name": "自动优化提示词" },
+      "config": { "name": "API 配置覆盖 (可选)" }
+    },
+    "outputs": {
+      "0": { "name": "生成图像 (images)" },
+      "1": { "name": "透明蒙版 (masks)" },
+      "2": { "name": "矢量源码 (svg_text)" },
+      "3": { "name": "任务详情 (task_info)" }
+    }
+  },
+  "NebulaImageEdit": {
+    "display_name": "🎨 Nebula 修图 / 重绘 / 抠图 / 拆图层",
+    "description": "专为图生图、MaskEditor 局部重绘、透明抠图与四图层拆解打造的快捷节点。",
+    "inputs": {
+      "image": { "name": "原图" },
+      "model": { "name": "模型" },
+      "edit_mode": {
+        "name": "编辑模式",
+        "options": {
+          "i2i": "图生图改款 (i2i)",
+          "inpaint": "蒙版局部重绘 (inpaint)",
+          "cutout": "透明抠图 (cutout)",
+          "layer_split": "四图层拆解 (layer_split)",
+          "svg": "矢量化 (svg)"
+        }
+      },
+      "prompt": { "name": "编辑指令" },
+      "resolution": { "name": "清晰度" },
+      "seed": { "name": "随机种子" },
+      "mask": { "name": "涂抹蒙版" },
+      "invert_mask": { "name": "反转蒙版" },
+      "extra_ref_image": { "name": "附加参考图" },
+      "aspect_ratio": { "name": "画幅比例" },
+      "config": { "name": "API 配置覆盖 (可选)" }
+    },
+    "outputs": {
+      "0": { "name": "输出图像" },
+      "1": { "name": "透明蒙版" },
+      "2": { "name": "任务详情" }
+    }
+  },
+  "NebulaVideoGenerate": {
+    "display_name": "🎬 Nebula AI 视频生成",
+    "description": "支持 Veo 3.1、Muse Video v2、Omni Flash、MiniMax H3、Seedance 全系列视频模型，兼容原生 SaveVideo 与节点内播放预览。",
+    "inputs": {
+      "model": { "name": "视频模型" },
+      "prompt": { "name": "导演提示词 / 分镜脚本" },
+      "task_mode": {
+        "name": "生成模式",
+        "options": {
+          "auto": "自动判定 (auto)",
+          "t2v": "文生视频 (t2v)",
+          "i2v": "图生视频 (i2v)",
+          "flf2v": "首尾帧过渡 (flf2v)",
+          "multi_ref": "图视音多模态参考 (multi_ref)"
+        }
+      },
+      "aspect_ratio": { "name": "画幅比例" },
+      "resolution": { "name": "清晰度" },
+      "seconds": { "name": "时长 (秒)" },
+      "seed": { "name": "随机种子" },
+      "first_frame": { "name": "起始首帧" },
+      "last_frame": { "name": "结束尾帧" },
+      "ref_images": { "name": "参考图批次" },
+      "image_pack": { "name": "多尺寸参考图包" },
+      "ref_video_path": { "name": "参考视频路径" },
+      "ref_audio": { "name": "参考音频" },
+      "size_preset": { "name": "尺寸预设 (Veo)" },
+      "enable_audio": { "name": "原生音轨" },
+      "optimize_prompt": { "name": "自动优化导演提示词" },
+      "save_prefix": { "name": "保存文件前缀" },
+      "extra_json": { "name": "扩展参数 JSON" },
+      "config": { "name": "API 配置覆盖 (可选)" }
+    },
+    "outputs": {
+      "0": { "name": "视频对象 (VIDEO)" },
+      "1": { "name": "首帧预览图" },
+      "2": { "name": "本地 MP4 路径" },
+      "3": { "name": "云端直链" },
+      "4": { "name": "任务详情" }
+    }
+  },
+  "NebulaPromptOptimize": {
+    "display_name": "✨ Nebula AI 提示词优化",
+    "description": "调用多模态商业视觉总监/电影导演模型，将简短想法一键扩写为高出片率专业提示词。",
+    "outputs": {
+      "0": { "name": "优化后提示词" },
+      "1": { "name": "优化信息" }
+    }
+  },
+  "NebulaImagePack": {
+    "display_name": "📦 Nebula 多参考图打包",
+    "description": "无损打包多张不同宽高比参考图，彻底摆脱 ImageBatch 必须同尺寸的限制。"
+  },
+  "NebulaLayerUnpack": {
+    "display_name": "🧩 Nebula 四图层拆解分离",
+    "description": "将四图层拆解结果拆分为背景层、主体层、光影装饰层、文字层与对应透明蒙版。"
+  },
+  "NebulaSaveSVG": {
+    "display_name": "💾 Nebula 保存矢量 SVG",
+    "description": "将矢量 SVG 源码保存到本地 ComfyUI output/nebula_svg/ 目录。"
+  },
+  "NebulaConfig": {
+    "display_name": "🔑 Nebula API 配置 (可选覆盖)",
+    "description": "可选局部配置覆盖节点，平时推荐使用 ComfyUI 设置面板全局配置。"
+  },
+  "NebulaAccountStatus": {
+    "display_name": "💰 Nebula 账户余额查询",
+    "description": "实时查看 Nebula 可用积分、冻结积分与空闲并发槽位。"
+  },
+  "NebulaCostEstimate": {
+    "display_name": "🧮 Nebula 积分费用试算",
+    "description": "零扣分预检参数合法性与积分消耗。"
+  }
+}

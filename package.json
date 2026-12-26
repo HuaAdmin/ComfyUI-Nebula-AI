@@ -1,0 +1,55 @@
+{
+  "name": "comfyui-nebula-ai",
+  "version": "1.0.0",
+  "description": "One-click installer & official ComfyUI custom node suite for Nebula AI Studio — Nano Banana 3/Pro, GPT Image 2.6, Muse Image, Veo 3.1, Muse Video v2, Omni Flash, MiniMax H3, Seedance, Inpainting, Cutout, 4-Layer Split, and Vector SVG.",
+  "license": "MIT",
+  "author": "HuaAdmin",
+  "homepage": "https://ainebula.cc/developer",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HuaAdmin/ComfyUI-Nebula-AI.git"
+  },
+  "bugs": {
+    "url": "https://github.com/HuaAdmin/ComfyUI-Nebula-AI/issues"
+  },
+  "keywords": [
+    "comfyui",
+    "comfyui-custom-nodes",
+    "comfyui-plugin",
+    "nebula-ai",
+    "ai-image-generation",
+    "ai-video-generation",
+    "nano-banana",
+    "gpt-image",
+    "veo",
+    "inpainting",
+    "layer-split",
+    "cutout",
+    "svg"
+  ],
+  "type": "module",
+  "bin": {
+    "comfyui-nebula-ai": "bin/cli.mjs",
+    "nebula-comfyui": "bin/cli.mjs"
+  },
+  "files": [
+    "__init__.py",
+    "requirements.txt",
+    "pyproject.toml",
+    "LICENSE",
+    "README.md",
+    "README_EN.md",
+    "docs/",
+    "bin/",
+    "nebula_nodes/",
+    "web/",
+    "locales/",
+    "example_workflows/"
+  ],
+  "engines": {
+    "node": ">=18.17.0"
+  },
+  "scripts": {
+    "test": "node --test tests/test_cli.mjs"
+  }
+}

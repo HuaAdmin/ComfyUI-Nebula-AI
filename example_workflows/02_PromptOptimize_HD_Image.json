@@ -1,0 +1,86 @@
+{
+  "last_node_id": 3,
+  "last_link_id": 2,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "NebulaPromptOptimize",
+      "pos": [80, 140],
+      "size": [380, 340],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        { "name": "optimized_prompt", "type": "STRING", "links": [1], "slot_index": 0 },
+        { "name": "info", "type": "STRING", "links": null }
+      ],
+      "properties": { "Node name for S&R": "NebulaPromptOptimize" },
+      "widgets_values": [
+        "一只戴宇航员头盔的橘猫在月球咖啡馆喝拿铁，温暖电影感",
+        "image",
+        "gemini-nano-banana-3",
+        "16:9",
+        "2K",
+        6,
+        "t2i"
+      ]
+    },
+    {
+      "id": 2,
+      "type": "NebulaImageGenerate",
+      "pos": [520, 140],
+      "size": [420, 420],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        { "name": "prompt", "type": "STRING", "link": 1, "widget": { "name": "prompt" } }
+      ],
+      "outputs": [
+        { "name": "images", "type": "IMAGE", "links": [2], "slot_index": 0 },
+        { "name": "masks", "type": "MASK", "links": null },
+        { "name": "svg_text", "type": "STRING", "links": null },
+        { "name": "task_info", "type": "STRING", "links": null }
+      ],
+      "properties": { "Node name for S&R": "NebulaImageGenerate" },
+      "widgets_values": [
+        "gemini-nano-banana-3",
+        "",
+        "t2i",
+        "16:9",
+        "2K",
+        1,
+        2026,
+        "randomize",
+        false,
+        "",
+        "auto",
+        false
+      ]
+    },
+    {
+      "id": 3,
+      "type": "SaveImage",
+      "pos": [1000, 140],
+      "size": [340, 380],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        { "name": "images", "type": "IMAGE", "link": 2 }
+      ],
+      "outputs": [],
+      "properties": { "Node name for S&R": "SaveImage" },
+      "widgets_values": ["Nebula_PromptOpt_HD"]
+    }
+  ],
+  "links": [
+    [1, 1, 0, 2, 0, "STRING"],
+    [2, 2, 0, 3, 0, "IMAGE"]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {},
+  "version": 0.4
+}
