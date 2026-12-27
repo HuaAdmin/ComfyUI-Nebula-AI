@@ -1,7 +1,7 @@
 [project]
 name = "nebula-ai"
 description = "Official Nebula AI Studio custom nodes for ComfyUI — Nano Banana, GPT Image, Muse Image, Veo 3.1, Muse Video, Omni Flash, MiniMax H3, Seedance, Prompt Optimization, Inpainting, Cutout, 4-Layer Split, and Vector SVG."
-version = "1.0.0"
+version = "1.1.0"
 license = { file = "LICENSE" }
 requires-python = ">=3.9"
 dependencies = [

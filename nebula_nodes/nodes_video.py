@@ -10,7 +10,7 @@ from .catalog import get_model_codes
 from .client import NebulaAPIError, NebulaClient, build_idempotency_key
 from .media import (
     audio_dict_to_wav_bytes,
-    extract_video_preview_frame,
+    extract_video_boundary_frames,
     get_comfy_output_dir,
     pil_to_png_bytes,
     resolve_video_input_to_bytes,
@@ -29,8 +29,8 @@ class NebulaVideoGenerate:
 
     CATEGORY = "Nebula AI 🌌/核心创作"
     FUNCTION = "generate_video"
-    RETURN_TYPES = ("VIDEO", "IMAGE", "STRING", "STRING", "STRING")
-    RETURN_NAMES = ("video", "preview_frame", "video_path", "video_url", "task_info")
+    RETURN_TYPES = ("VIDEO", "IMAGE", "STRING", "STRING", "STRING", "IMAGE")
+    RETURN_NAMES = ("video", "preview_frame", "video_path", "video_url", "task_info", "last_frame")
     OUTPUT_NODE = True
     DESCRIPTION = (
         "调用 Nebula AI Studio 全系列视频模型（Google Veo 3.1、Muse Video v2、Omni Flash、MiniMax H3、Seedance），"
@@ -134,7 +134,14 @@ class NebulaVideoGenerate:
                         "default": False,
                         "label_on": "自动优化导演提示词",
                         "label_off": "原样使用提示词",
-                        "tooltip": "开启后自动调用 Nebula 电影导演模型升级运镜与时间轴分镜",
+                        "tooltip": "开启后自动调用 Nebula 电影导演模型升级运镜、微生理/强动词分流与时间轴分镜",
+                    },
+                ),
+                "prompt_tier": (
+                    ["auto", "micro_realism", "strong_motion"],
+                    {
+                        "default": "auto",
+                        "tooltip": "仅在开启「自动优化导演提示词」时生效：auto=自动分流 | micro_realism=微生理近景档 | strong_motion=强动词动态档",
                     },
                 ),
                 "save_prefix": ("STRING", {"default": "NebulaVideo", "tooltip": "本地保存 MP4 文件名前缀"}),
@@ -172,6 +179,7 @@ class NebulaVideoGenerate:
         size_preset: str = "auto",
         enable_audio: bool = True,
         optimize_prompt: bool = False,
+        prompt_tier: str = "auto",
         save_prefix: str = "NebulaVideo",
         extra_json: str = "",
         config: Optional[Dict[str, Any]] = None,
@@ -265,12 +273,16 @@ class NebulaVideoGenerate:
 
         used_prompt = clean_prompt
         if optimize_prompt:
+            director_params: Dict[str, Any] = {"audio": bool(enable_audio)}
+            if prompt_tier and prompt_tier != "auto":
+                director_params["prompt_tier"] = prompt_tier
             opt_payload: Dict[str, Any] = {
                 "studio_type": "video",
                 "prompt": clean_prompt,
                 "model_code": model,
                 "task_mode": effective_mode,
                 "seconds": seconds,
+                "director_params": director_params,
             }
             if aspect_ratio != "auto":
                 opt_payload["aspect_ratio"] = aspect_ratio
@@ -282,6 +294,10 @@ class NebulaVideoGenerate:
                 opt_payload["last_frame_url"] = last_url
             if uploaded_images:
                 opt_payload["images"] = uploaded_images[:4]
+            if uploaded_videos:
+                opt_payload["ref_video_count"] = len(uploaded_videos)
+            if uploaded_audios:
+                opt_payload["ref_audio_count"] = len(uploaded_audios)
             opt_res = client.optimize_prompt(opt_payload)
             if opt_res.get("optimized_prompt"):
                 used_prompt = str(opt_res["optimized_prompt"]).strip()
@@ -359,7 +375,7 @@ class NebulaVideoGenerate:
         dest_path.write_bytes(raw_video)
 
         video_obj = wrap_comfy_video(str(dest_path))
-        preview_frame = extract_video_preview_frame(str(dest_path))
+        preview_frame, last_frame_tensor = extract_video_boundary_frames(str(dest_path))
 
         cost = int(task.get("cost_points") or 0)
         balance = meta.get("points_balance")
@@ -393,5 +409,5 @@ class NebulaVideoGenerate:
                     }
                 ],
             },
-            "result": (video_obj, preview_frame, str(dest_path), video_url, info_json),
+            "result": (video_obj, preview_frame, str(dest_path), video_url, info_json, last_frame_tensor),
         }

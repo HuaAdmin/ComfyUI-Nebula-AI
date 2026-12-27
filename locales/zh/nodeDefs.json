@@ -102,6 +102,14 @@
       "size_preset": { "name": "尺寸预设 (Veo)" },
       "enable_audio": { "name": "原生音轨" },
       "optimize_prompt": { "name": "自动优化导演提示词" },
+      "prompt_tier": {
+        "name": "视频提示词分流档位",
+        "options": {
+          "auto": "自动分流 (auto)",
+          "micro_realism": "微生理近景档 (特写/自拍)",
+          "strong_motion": "强动词动态档 (热舞/卡点/多镜)"
+        }
+      },
       "save_prefix": { "name": "保存文件前缀" },
       "extra_json": { "name": "扩展参数 JSON" },
       "config": { "name": "API 配置覆盖 (可选)" }
@@ -111,12 +119,24 @@
       "1": { "name": "首帧预览图" },
       "2": { "name": "本地 MP4 路径" },
       "3": { "name": "云端直链" },
-      "4": { "name": "任务详情" }
+      "4": { "name": "任务详情" },
+      "5": { "name": "末帧图像 (续拍接续)" }
     }
   },
   "NebulaPromptOptimize": {
     "display_name": "✨ Nebula AI 提示词优化",
-    "description": "调用多模态商业视觉总监/电影导演模型，将简短想法一键扩写为高出片率专业提示词。",
+    "description": "调用多模态商业视觉总监/电影导演模型，将简短想法一键扩写为高出片率专业提示词（支持视频微生理近景档/强动词动态档分流）。",
+    "inputs": {
+      "video_prompt_tier": {
+        "name": "视频提示词分流档位",
+        "options": {
+          "auto": "自动分流 (auto)",
+          "micro_realism": "微生理近景档 (特写/自拍)",
+          "strong_motion": "强动词动态档 (热舞/卡点/多镜)"
+        }
+      },
+      "enable_audio": { "name": "包含声音层设计" }
+    },
     "outputs": {
       "0": { "name": "优化后提示词" },
       "1": { "name": "优化信息" }

@@ -133,6 +133,28 @@ def build_idempotency_key(prefix: str, payload: Dict[str, Any]) -> str:
     return f"comfy_{prefix}_{digest}"[:64]
 
 
+def _sanitize_ascii_filename(raw_name: str, fallback: str) -> str:
+    """Force upload filenames to pure ASCII letters/digits/underscore/dot.
+
+    Upstream video models (notably Meta Muse Video) reject multipart uploads whose
+    reference filename contains CJK or non-ASCII characters with HTTP 400.
+    """
+    name = (raw_name or "").strip().replace("\\", "/").split("/")[-1]
+    if "." in name:
+        stem, ext = name.rsplit(".", 1)
+        clean_ext = "".join(ch for ch in ext.lower() if ch.isascii() and ch.isalnum())[:8]
+    else:
+        stem, clean_ext = name, ""
+    clean_stem = "".join(ch if (ch.isascii() and (ch.isalnum() or ch in ("_", "-"))) else "_" for ch in stem)
+    clean_stem = "_".join(part for part in clean_stem.split("_") if part)[:48]
+    if not clean_stem:
+        return fallback
+    if not clean_ext:
+        fallback_ext = fallback.rsplit(".", 1)[1] if "." in fallback else "bin"
+        clean_ext = fallback_ext
+    return f"{clean_stem}.{clean_ext}"
+
+
 class NebulaClient:
     """Synchronous client for Nebula AI Studio Open API v1."""
 
@@ -165,7 +187,7 @@ class NebulaClient:
     def _headers(self, extra: Optional[Dict[str, str]] = None, include_auth: bool = True) -> Dict[str, str]:
         headers: Dict[str, str] = {
             "Accept": "application/json",
-            "User-Agent": "ComfyUI-Nebula-AI/1.0.0",
+            "User-Agent": "ComfyUI-Nebula-AI/1.1.0",
         }
         if include_auth and self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
@@ -303,7 +325,8 @@ class NebulaClient:
         form_data: Dict[str, Any] = {"asset_type": asset_type}
         if duration_sec is not None and duration_sec > 0:
             form_data["duration_sec"] = str(duration_sec)
-        files = {"file": (filename, raw_bytes, mime_type)}
+        safe_filename = _sanitize_ascii_filename(filename, f"nebula_{asset_type}.bin")
+        files = {"file": (safe_filename, raw_bytes, mime_type)}
 
         _check_comfy_interrupt()
         try:

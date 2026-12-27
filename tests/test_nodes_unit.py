@@ -300,11 +300,12 @@ class TestComfyUINebulaPlugin(unittest.TestCase):
                         prompt="cinematic sunrise",
                         config={"api_key": "nb_sk_live_test_key_0001", "base_url": "https://ainebula.cc"},
                     )
-                    video_obj, preview_frame, video_path, video_url, info_json = out["result"]
+                    video_obj, preview_frame, video_path, video_url, info_json, last_frame = out["result"]
                     self.assertTrue(Path(video_path).exists())
                     self.assertEqual(Path(video_path).read_bytes(), fake_mp4)
                     self.assertEqual(video_url, "https://ainebula.cc/uploads/demo.mp4")
                     self.assertEqual(tuple(preview_frame.shape), (1, 64, 64, 3))
+                    self.assertEqual(tuple(last_frame.shape), (1, 64, 64, 3))
                     self.assertIn("nebula_video", out["ui"])
 
             with patch.object(self.img_mod, "get_comfy_output_dir", return_value=Path(tmp)):
@@ -313,6 +314,37 @@ class TestComfyUINebulaPlugin(unittest.TestCase):
                 svg_path = Path(sout["result"][0])
                 self.assertTrue(svg_path.exists())
                 self.assertTrue(svg_path.name.endswith(".svg"))
+
+    def test_ascii_filename_sanitization_and_video_prompt_tier(self):
+        sanitize = self.client_mod._sanitize_ascii_filename
+        self.assertEqual(sanitize("旗袍热舞首帧.png", "first_frame.png"), "first_frame.png")
+        self.assertEqual(sanitize("v01_中文_首帧.MP4", "ref_video.mp4"), "v01.mp4")
+        self.assertEqual(sanitize("folder/sub/clean_clip-02.mp4", "ref_video.mp4"), "clean_clip-02.mp4")
+
+        captured = {}
+
+        def handler(method, url, body, headers):
+            if method == "POST" and url.endswith("/api/open/v1/prompt/optimize"):
+                captured["body"] = body
+                return FakeResponse(200, {"optimized_prompt": "0.00-6.00s strong motion shot", "cost_points": 2, "points_balance": 98})
+            return FakeResponse(404, {"error": {"message": url}})
+
+        fake_session = FakeSession(handler)
+        orig_cls = self.prompt_mod.NebulaClient
+        with patch.object(self.prompt_mod, "NebulaClient", side_effect=lambda *a, **kw: orig_cls(*a, session=fake_session, **kw)):
+            pnode = self.prompt_mod.NebulaPromptOptimize()
+            out = pnode.optimize(
+                prompt="6秒变装热舞",
+                studio_type="video",
+                target_model="muse-video-v2",
+                seconds=6,
+                video_prompt_tier="strong_motion",
+                enable_audio=True,
+                config={"api_key": "nb_sk_live_test_key_0001", "base_url": "https://ainebula.cc"},
+            )
+            self.assertEqual(out["result"][0], "0.00-6.00s strong motion shot")
+            self.assertEqual(captured["body"]["director_params"]["prompt_tier"], "strong_motion")
+            self.assertEqual(captured["body"]["director_params"]["audio"], True)
 
     def test_locales_and_example_workflows_are_valid_json(self):
         mappings = self.pkg.NODE_CLASS_MAPPINGS

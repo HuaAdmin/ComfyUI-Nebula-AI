@@ -218,11 +218,21 @@ def wrap_comfy_video(video_path: str) -> Any:
 
 
 def extract_video_preview_frame(video_path: str) -> Any:
-    """Best-effort decode of the first frame of an MP4 into a ComfyUI IMAGE [1, H, W, 3].
+    """Best-effort decode of the first frame of an MP4 into a ComfyUI IMAGE [1, H, W, 3]."""
+    return extract_video_boundary_frames(video_path)[0]
 
-    Uses PyAV (shipped with ComfyUI) or OpenCV if installed; falls back cleanly to a
-    dark 64x64 placeholder tensor if neither decoder is available.
+
+def extract_video_boundary_frames(video_path: str) -> Tuple[Any, Any]:
+    """Decode both the first frame and last frame of an MP4 into ComfyUI IMAGE [1, H, W, 3].
+
+    Returning the last frame lets workflows chain >10s segmented videos (e.g. Muse Video)
+    by wiring segment 1's `last_frame` directly into segment 2's `first_frame` socket.
+    Uses PyAV (shipped with ComfyUI) or OpenCV when available; falls back cleanly to a
+    dark 64x64 placeholder tensor if neither decoder is installed.
     """
+    first_arr: Optional[np.ndarray] = None
+    last_arr: Optional[np.ndarray] = None
+
     try:
         import av  # type: ignore
 
@@ -230,7 +240,11 @@ def extract_video_preview_frame(video_path: str) -> Any:
             for frame in container.decode(video=0):
                 pil_img = frame.to_image().convert("RGB")
                 arr = np.array(pil_img, dtype=np.float32) / 255.0
-                return _from_numpy(arr[None, ...])
+                if first_arr is None:
+                    first_arr = arr
+                last_arr = arr
+        if first_arr is not None:
+            return _from_numpy(first_arr[None, ...]), _from_numpy((last_arr if last_arr is not None else first_arr)[None, ...])
     except Exception:
         pass
 
@@ -239,15 +253,24 @@ def extract_video_preview_frame(video_path: str) -> Any:
 
         cap = cv2.VideoCapture(video_path)
         ok, bgr = cap.read()
-        cap.release()
         if ok and bgr is not None:
             rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
-            arr = rgb.astype(np.float32) / 255.0
-            return _from_numpy(arr[None, ...])
+            first_arr = rgb.astype(np.float32) / 255.0
+            last_arr = first_arr
+            frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+            if frame_count > 1:
+                cap.set(cv2.CAP_PROP_POS_FRAMES, max(0, frame_count - 1))
+                ok_last, bgr_last = cap.read()
+                if ok_last and bgr_last is not None:
+                    last_arr = cv2.cvtColor(bgr_last, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
+        cap.release()
+        if first_arr is not None:
+            return _from_numpy(first_arr[None, ...]), _from_numpy((last_arr if last_arr is not None else first_arr)[None, ...])
     except Exception:
         pass
 
-    return _from_numpy(np.zeros((1, 64, 64, 3), dtype=np.float32))
+    placeholder = np.zeros((1, 64, 64, 3), dtype=np.float32)
+    return _from_numpy(placeholder), _from_numpy(placeholder.copy())
 
 
 def resolve_video_input_to_bytes(video_input: Any) -> Tuple[Optional[bytes], str]:

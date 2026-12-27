@@ -71,6 +71,22 @@ class NebulaPromptOptimize:
                     ["auto", "t2i", "i2i", "inpaint", "cutout", "layer_split", "svg", "t2v", "flf2v", "multi_ref"],
                     {"default": "auto"},
                 ),
+                "video_prompt_tier": (
+                    ["auto", "micro_realism", "strong_motion"],
+                    {
+                        "default": "auto",
+                        "tooltip": "仅 video 模式生效：auto=自动分流 | micro_realism=微生理近景档(≤10s近景特写/自拍/微表情) | strong_motion=强动词动态档(全身舞/打斗/变装卡点/多镜快切)",
+                    },
+                ),
+                "enable_audio": (
+                    "BOOLEAN",
+                    {
+                        "default": True,
+                        "label_on": "包含声音层设计",
+                        "label_off": "纯视觉静音",
+                        "tooltip": "仅 video 模式生效：开启后显式规划环境底噪、精确秒数拟音与节拍/无配乐指令",
+                    },
+                ),
                 "config": ("NEBULA_CONFIG", {"forceInput": True}),
             },
         }
@@ -90,6 +106,8 @@ class NebulaPromptOptimize:
         ref_image_1=None,
         ref_image_2=None,
         task_mode: str = "auto",
+        video_prompt_tier: str = "auto",
+        enable_audio: bool = True,
         config: Optional[Dict[str, Any]] = None,
     ):
         clean_prompt = (prompt or "").strip()
@@ -126,6 +144,10 @@ class NebulaPromptOptimize:
             payload["resolution"] = resolution
         if studio_type == "video":
             payload["seconds"] = int(seconds)
+            director_params: Dict[str, Any] = {"audio": bool(enable_audio)}
+            if video_prompt_tier and video_prompt_tier != "auto":
+                director_params["prompt_tier"] = video_prompt_tier
+            payload["director_params"] = director_params
         if uploaded_urls:
             payload["images"] = uploaded_urls
 
