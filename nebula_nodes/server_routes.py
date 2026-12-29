@@ -126,9 +126,14 @@ def register_server_routes() -> bool:
 
         model_code = str(body.get("model_code") or "").strip()
         count = int(body.get("count") or 1)
-        params = body.get("params") if isinstance(body.get("params"), dict) else {}
+        params = dict(body.get("params")) if isinstance(body.get("params"), dict) else {}
         if not model_code:
             return web.json_response({"ok": False, "error": "缺少 model_code"}, status=400)
+
+        # Allow right-click flf2v cost preflight without requiring an uploaded frame URL.
+        if (params.get("task_mode") == "flf2v" or params.get("first_last_frame")) and not params.get("images"):
+            params["first_last_frame"] = True
+            params["images"] = ["https://ainebula.cc/placeholder-frame.png"]
 
         def _do_est() -> Dict[str, Any]:
             client = NebulaClient()

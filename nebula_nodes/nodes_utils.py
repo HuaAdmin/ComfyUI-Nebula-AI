@@ -75,6 +75,7 @@ class NebulaLayerUnpack:
         "layer4_text",
         "layer4_mask",
     )
+    OUTPUT_NODE = False
     DESCRIPTION = (
         "专为「四图层拆解 (layer_split)」结果设计：将批量输出的 4 个图层自动拆分成独立的 "
         "背景层、主体层+透明蒙版、光影装饰层+透明蒙版、文字层+透明蒙版，方便分别保存或二次编辑。"
@@ -100,6 +101,11 @@ class NebulaLayerUnpack:
 
         b_img = img_arr.shape[0]
         b_mask = mask_arr.shape[0]
+        if b_img < 2:
+            raise ValueError(
+                f"四图层拆解期望上游输出多图层批次（通常为 4 张），但实际仅收到 {b_img} 张图。"
+                "请确认上游选择了 gemini-nano-banana-3 且模式为 layer_split。"
+            )
         h, w = img_arr.shape[1], img_arr.shape[2]
 
         def get_img(idx: int):
@@ -241,6 +247,7 @@ class NebulaCostEstimate:
                 "seconds": ("INT", {"default": 5, "min": 3, "max": 60}),
             },
             "optional": {
+                "custom_size": ("STRING", {"default": "", "placeholder": "可选像素尺寸，如 1920x1080"}),
                 "config": ("NEBULA_CONFIG", {"forceInput": True}),
             },
         }
@@ -257,6 +264,7 @@ class NebulaCostEstimate:
         resolution: str = "1K",
         count: int = 1,
         seconds: int = 5,
+        custom_size: str = "",
         config: Optional[Dict[str, Any]] = None,
     ):
         client = NebulaClient(override=config)
@@ -265,8 +273,15 @@ class NebulaCostEstimate:
             params["aspect_ratio"] = aspect_ratio
         if resolution != "auto":
             params["resolution"] = resolution
+        if custom_size and custom_size.strip():
+            params["custom_size"] = custom_size.strip()
         if task_mode in ("t2v", "i2v", "flf2v", "multi_ref"):
             params["seconds"] = int(seconds)
+        if task_mode == "flf2v":
+            # Backend /tasks/estimate validates flf2v has >= 1 image; pass a dummy placeholder URL
+            # for zero-charge cost estimation (never submitted or fetched).
+            params["first_last_frame"] = True
+            params["images"] = ["https://ainebula.cc/placeholder-frame.png"]
 
         resp = client.estimate_task(model_code=model, count=count, params=params)
         est = resp.get("estimate") if isinstance(resp.get("estimate"), dict) else resp

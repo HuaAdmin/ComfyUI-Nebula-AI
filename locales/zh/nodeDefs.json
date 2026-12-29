@@ -33,6 +33,7 @@
       "custom_size": { "name": "自定义像素宽高" },
       "output_format": { "name": "输出格式" },
       "optimize_prompt": { "name": "自动优化提示词" },
+      "ref_video_path": { "name": "参考视频路径 (v2i)" },
       "config": { "name": "API 配置覆盖 (可选)" }
     },
     "outputs": {
@@ -54,8 +55,7 @@
           "i2i": "图生图改款 (i2i)",
           "inpaint": "蒙版局部重绘 (inpaint)",
           "cutout": "透明抠图 (cutout)",
-          "layer_split": "四图层拆解 (layer_split)",
-          "svg": "矢量化 (svg)"
+          "layer_split": "四图层拆解 (layer_split)"
         }
       },
       "prompt": { "name": "编辑指令" },

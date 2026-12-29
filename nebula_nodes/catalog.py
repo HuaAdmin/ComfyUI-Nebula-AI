@@ -1,4 +1,4 @@
-"""Dynamic cloud model catalog with local cache & curated built-in fallbacks."""
+"""Dynamic cloud model catalog with local cache, curated built-in fallbacks, and capability helpers."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import json
 import threading
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from .client import NebulaClient
 from .config import PACKAGE_ROOT, resolve_config
@@ -26,12 +26,17 @@ BUILTIN_FALLBACK_MODELS: List[Dict[str, Any]] = [
         "badge": "8K · 旗舰",
         "capabilities": {
             "modes": ["t2i", "i2i", "inpaint", "layer_split", "cutout", "svg", "v2i"],
-            "aspect_ratios": ["auto", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "5:4", "4:5", "21:9", "1:4", "4:1", "1:8", "8:1"],
+            "aspect_ratios": [
+                "auto", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3",
+                "5:4", "4:5", "21:9", "1:4", "4:1", "1:8", "8:1",
+            ],
             "resolutions": ["1K", "2K", "4K", "8K"],
             "allow_custom_size": True,
             "max_ref_images": 14,
+            "max_ref_videos": 1,
             "support_mask": True,
             "support_svg": True,
+            "extra_fields": ["banana_transparent_bg"],
         },
         "billing_rules": {"base_points": 15, "resolution_prices": {"1K": 15, "2K": 25, "4K": 45, "8K": 80}},
     },
@@ -43,7 +48,10 @@ BUILTIN_FALLBACK_MODELS: List[Dict[str, Any]] = [
         "badge": "HOT",
         "capabilities": {
             "modes": ["t2i", "i2i"],
-            "aspect_ratios": ["auto", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "5:4", "4:5", "21:9", "1:4", "4:1", "1:8", "8:1"],
+            "aspect_ratios": [
+                "auto", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3",
+                "5:4", "4:5", "21:9", "1:4", "4:1", "1:8", "8:1",
+            ],
             "resolutions": ["1K", "2K", "4K"],
             "max_ref_images": 14,
         },
@@ -71,7 +79,10 @@ BUILTIN_FALLBACK_MODELS: List[Dict[str, Any]] = [
         "badge": "FAST",
         "capabilities": {
             "modes": ["t2i", "i2i"],
-            "aspect_ratios": ["auto", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "5:4", "4:5", "21:9", "1:4", "4:1", "1:8", "8:1"],
+            "aspect_ratios": [
+                "auto", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3",
+                "5:4", "4:5", "21:9", "1:4", "4:1", "1:8", "8:1",
+            ],
             "resolutions": ["1K", "2K", "4K"],
             "max_ref_images": 14,
         },
@@ -98,7 +109,12 @@ BUILTIN_FALLBACK_MODELS: List[Dict[str, Any]] = [
         "series": "GPT Image",
         "media_type": "image",
         "badge": "2K",
-        "capabilities": {"modes": ["t2i", "i2i"], "fixed_resolution": "2K", "max_ref_images": 8},
+        "capabilities": {
+            "modes": ["t2i", "i2i"],
+            "aspect_ratios": ["auto", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "5:4", "4:5", "21:9"],
+            "fixed_resolution": "2K",
+            "max_ref_images": 8,
+        },
         "billing_rules": {"base_points": 25},
     },
     {
@@ -107,7 +123,12 @@ BUILTIN_FALLBACK_MODELS: List[Dict[str, Any]] = [
         "series": "GPT Image",
         "media_type": "image",
         "badge": "4K",
-        "capabilities": {"modes": ["t2i", "i2i"], "fixed_resolution": "4K", "max_ref_images": 8},
+        "capabilities": {
+            "modes": ["t2i", "i2i"],
+            "aspect_ratios": ["auto", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "5:4", "4:5", "21:9"],
+            "fixed_resolution": "4K",
+            "max_ref_images": 8,
+        },
         "billing_rules": {"base_points": 45},
     },
     {
@@ -116,7 +137,12 @@ BUILTIN_FALLBACK_MODELS: List[Dict[str, Any]] = [
         "series": "GPT Image",
         "media_type": "image",
         "badge": "GIF",
-        "capabilities": {"modes": ["t2i", "i2i"], "support_gif": True, "max_ref_images": 8},
+        "capabilities": {
+            "modes": ["t2i", "i2i"],
+            "aspect_ratios": ["auto", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "5:4", "4:5", "21:9"],
+            "support_gif": True,
+            "max_ref_images": 8,
+        },
         "billing_rules": {"base_points": 25},
     },
     {
@@ -127,9 +153,13 @@ BUILTIN_FALLBACK_MODELS: List[Dict[str, Any]] = [
         "badge": "PDF+蒙版",
         "capabilities": {
             "modes": ["t2i", "i2i", "inpaint"],
+            "aspect_ratios": ["auto", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "5:4", "4:5", "21:9"],
             "resolutions": ["auto", "1K", "2K", "4K"],
+            "allow_custom_size": True,
             "max_ref_images": 10,
+            "max_total_refs": 10,
             "support_mask": True,
+            "support_tag_mentions": True,
         },
         "billing_rules": {"base_points": 15},
     },
@@ -139,7 +169,11 @@ BUILTIN_FALLBACK_MODELS: List[Dict[str, Any]] = [
         "series": "Sub2API 专属",
         "media_type": "image",
         "badge": "xAI",
-        "capabilities": {"modes": ["t2i", "i2i"], "max_ref_images": 1},
+        "capabilities": {
+            "modes": ["t2i", "i2i"],
+            "aspect_ratios": ["1:1", "16:9", "9:16", "4:3", "3:4"],
+            "max_ref_images": 1,
+        },
         "billing_rules": {"base_points": 12},
     },
     # Video models
@@ -149,7 +183,11 @@ BUILTIN_FALLBACK_MODELS: List[Dict[str, Any]] = [
         "series": "Veo 视频",
         "media_type": "video",
         "badge": "1080P",
-        "capabilities": {"modes": ["t2v", "i2v"], "size_presets": ["1920x1080", "1080x1920"], "max_ref_images": 3},
+        "capabilities": {
+            "modes": ["t2v", "i2v"],
+            "size_presets": ["1920x1080", "1080x1920"],
+            "max_ref_images": 3,
+        },
         "billing_rules": {"base_points": 60},
     },
     {
@@ -158,7 +196,11 @@ BUILTIN_FALLBACK_MODELS: List[Dict[str, Any]] = [
         "series": "Veo 视频",
         "media_type": "video",
         "badge": "首尾帧",
-        "capabilities": {"modes": ["flf2v"], "size_presets": ["1920x1080", "1080x1920"], "max_ref_images": 2},
+        "capabilities": {
+            "modes": ["flf2v"],
+            "size_presets": ["1920x1080", "1080x1920"],
+            "max_ref_images": 2,
+        },
         "billing_rules": {"base_points": 60},
     },
     {
@@ -167,7 +209,24 @@ BUILTIN_FALLBACK_MODELS: List[Dict[str, Any]] = [
         "series": "Veo 视频",
         "media_type": "video",
         "badge": "720P",
-        "capabilities": {"modes": ["t2v", "i2v"], "size_presets": ["1280x720", "720x1280"], "max_ref_images": 3},
+        "capabilities": {
+            "modes": ["t2v", "i2v"],
+            "size_presets": ["1280x720", "720x1280"],
+            "max_ref_images": 3,
+        },
+        "billing_rules": {"base_points": 40},
+    },
+    {
+        "model_code": "veo_3_1-lite-fl",
+        "name": "Google Veo 3.1 Lite (720p 首尾帧)",
+        "series": "Veo 视频",
+        "media_type": "video",
+        "badge": "首尾帧",
+        "capabilities": {
+            "modes": ["flf2v"],
+            "size_presets": ["1280x720", "720x1280"],
+            "max_ref_images": 2,
+        },
         "billing_rules": {"base_points": 40},
     },
     {
@@ -180,13 +239,15 @@ BUILTIN_FALLBACK_MODELS: List[Dict[str, Any]] = [
             "modes": ["t2v", "multi_ref", "flf2v"],
             "aspect_ratios": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
             "resolutions": ["720p", "1080p"],
-            "seconds_options": [3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 45, 60],
+            "seconds_options": [3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60],
             "default_seconds": 6,
             "max_ref_images": 20,
             "max_ref_videos": 5,
             "max_ref_audios": 5,
+            "support_tag_mentions": True,
+            "extra_fields": ["muse_style", "muse_video_mode", "muse_audio", "muse_use_preset"],
         },
-        "billing_rules": {"base_points": 6, "per_second": True},
+        "billing_rules": {"base_points": 6, "per_second": True, "resolution_prices": {"720p": 6, "1080p": 10}},
     },
     {
         "model_code": "muse-video-v2-fl",
@@ -196,12 +257,13 @@ BUILTIN_FALLBACK_MODELS: List[Dict[str, Any]] = [
         "badge": "首尾帧",
         "capabilities": {
             "modes": ["flf2v"],
+            "aspect_ratios": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
             "resolutions": ["720p", "1080p"],
             "seconds_options": [3, 5, 6, 8, 10, 15, 20, 30, 45, 60],
             "default_seconds": 6,
             "max_ref_images": 2,
         },
-        "billing_rules": {"base_points": 6, "per_second": True},
+        "billing_rules": {"base_points": 6, "per_second": True, "resolution_prices": {"720p": 6, "1080p": 10}},
     },
     {
         "model_code": "omni_flash",
@@ -217,8 +279,25 @@ BUILTIN_FALLBACK_MODELS: List[Dict[str, Any]] = [
             "default_seconds": 5,
             "max_ref_images": 7,
             "max_ref_videos": 1,
+            "strict_video_sec_match": True,
         },
         "billing_rules": {"base_points": 5, "per_second": True},
+    },
+    {
+        "model_code": "omni_flash-hd-10s",
+        "name": "Omni Flash HD 10s (1080p 高清)",
+        "series": "Omni 视频",
+        "media_type": "video",
+        "badge": "1080P",
+        "capabilities": {
+            "modes": ["t2v", "i2v"],
+            "aspect_ratios": ["9:16", "16:9"],
+            "fixed_resolution": "1080p",
+            "seconds_options": [10],
+            "default_seconds": 10,
+            "max_ref_images": 7,
+        },
+        "billing_rules": {"base_points": 65},
     },
     {
         "model_code": "minimax-h3-max",
@@ -228,12 +307,41 @@ BUILTIN_FALLBACK_MODELS: List[Dict[str, Any]] = [
         "badge": "MAX · 武戏",
         "capabilities": {
             "modes": ["t2v", "flf2v", "multi_ref"],
+            "aspect_ratios": ["16:9", "9:16", "1:1", "4:3", "3:4", "2:3", "3:2", "21:9"],
             "resolutions": ["480p", "768p"],
             "seconds_options": [4, 5, 6, 8, 10, 12, 15, 20, 25],
             "default_seconds": 6,
             "max_ref_images": 5,
+            "max_ref_videos": 1,
+            "max_ref_audios": 1,
+            "max_total_refs": 5,
+            "strict_video_sec_match": True,
+            "support_tag_mentions": True,
+            "extra_fields": ["minimax_speed", "minimax_optimize_prompt", "minimax_include_video_audio", "minimax_combat"],
         },
-        "billing_rules": {"base_points": 6, "per_second": True},
+        "billing_rules": {"base_points": 6, "per_second": True, "resolution_prices": {"480p": 5, "768p": 8}},
+    },
+    {
+        "model_code": "minimax-h3-fast",
+        "name": "MiniMax H3 Fast (高速多模态视频)",
+        "series": "MiniMax 视频",
+        "media_type": "video",
+        "badge": "FAST",
+        "capabilities": {
+            "modes": ["t2v", "flf2v", "multi_ref"],
+            "aspect_ratios": ["16:9", "9:16", "1:1", "4:3", "3:4", "2:3", "3:2", "21:9"],
+            "resolutions": ["480p", "768p"],
+            "seconds_options": [4, 5, 6, 8, 10, 12, 15, 20, 25],
+            "default_seconds": 6,
+            "max_ref_images": 5,
+            "max_ref_videos": 1,
+            "max_ref_audios": 1,
+            "max_total_refs": 5,
+            "strict_video_sec_match": True,
+            "support_tag_mentions": True,
+            "extra_fields": ["minimax_speed", "minimax_optimize_prompt", "minimax_include_video_audio"],
+        },
+        "billing_rules": {"base_points": 4, "per_second": True, "resolution_prices": {"480p": 4, "768p": 6}},
     },
     {
         "model_code": "seedance-video",
@@ -243,24 +351,40 @@ BUILTIN_FALLBACK_MODELS: List[Dict[str, Any]] = [
         "badge": "Sub2API",
         "capabilities": {
             "modes": ["t2v", "i2v"],
+            "aspect_ratios": ["16:9", "9:16", "1:1"],
             "resolutions": ["720p", "1080p"],
             "seconds_options": [5, 10],
             "default_seconds": 5,
             "max_ref_images": 2,
+            "extra_fields": ["seedance_audio"],
         },
         "billing_rules": {"base_points": 45},
     },
 ]
 
+_MEM_CACHE: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+
 
 def _read_cache_payload(cache_path: Optional[Path] = None) -> Dict[str, Any]:
     path = cache_path or CACHE_FILE
+    key = str(path)
     with _LOCK:
         if not path.exists():
+            _MEM_CACHE.pop(key, None)
             return {}
         try:
+            mtime = path.stat().st_mtime
+        except OSError:
+            return {}
+        cached = _MEM_CACHE.get(key)
+        if cached and cached[0] == mtime:
+            return cached[1]
+        try:
             data = json.loads(path.read_text(encoding="utf-8"))
-            return data if isinstance(data, dict) else {}
+            if isinstance(data, dict):
+                _MEM_CACHE[key] = (mtime, data)
+                return data
+            return {}
         except Exception:
             return {}
 
@@ -275,6 +399,7 @@ def _write_cache_payload(models: List[Dict[str, Any]], base_url: str, cache_path
     with _LOCK:
         try:
             path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+            _MEM_CACHE[str(path)] = (path.stat().st_mtime, payload)
         except OSError:
             pass
 
@@ -283,11 +408,13 @@ def refresh_models_from_cloud(
     *,
     override: Optional[Dict[str, Any]] = None,
     cache_path: Optional[Path] = None,
+    timeout: float = 15.0,
+    max_retries: int = 1,
 ) -> List[Dict[str, Any]]:
     """Fetch live enabled models from Nebula Open API and update local cache."""
     cfg = resolve_config(override=override)
     client = NebulaClient(cfg)
-    models = client.list_models()
+    models = client.list_models(timeout=timeout, max_retries=max_retries)
     if models:
         _write_cache_payload(models, cfg.base_url, cache_path=cache_path)
     return models
@@ -309,7 +436,7 @@ def get_cached_models(
         cfg = resolve_config()
         if cfg.api_key and cfg.auto_refresh_models:
             try:
-                live = refresh_models_from_cloud(cache_path=cache_path)
+                live = refresh_models_from_cloud(cache_path=cache_path, timeout=8.0, max_retries=0)
                 if live:
                     models = live
             except Exception:
@@ -334,3 +461,36 @@ def get_model_codes(media_type: str = "") -> List[str]:
             seen.add(code)
             codes.append(code)
     return codes or (["gemini-nano-banana-3"] if media_type != "video" else ["veo_3_1-lite-hd"])
+
+
+def find_model_info(model_code: str, *, cache_path: Optional[Path] = None) -> Optional[Dict[str, Any]]:
+    """Look up a model's metadata & capabilities from local cache, falling back to built-ins."""
+    target = (model_code or "").strip().lower()
+    if not target:
+        return None
+    for m in get_cached_models(allow_network=False, cache_path=cache_path):
+        if str(m.get("model_code") or "").strip().lower() == target:
+            return m
+    for m in BUILTIN_FALLBACK_MODELS:
+        if str(m.get("model_code") or "").strip().lower() == target:
+            return m
+    return None
+
+
+def get_model_capabilities(model_code: str, *, cache_path: Optional[Path] = None) -> Dict[str, Any]:
+    """Return normalized capabilities dict for model_code (empty dict if unknown custom model)."""
+    info = find_model_info(model_code, cache_path=cache_path)
+    if not isinstance(info, dict):
+        return {}
+    caps = info.get("capabilities")
+    return caps if isinstance(caps, dict) else {}
+
+
+def pick_nearest_option(value: int, options: Sequence[int]) -> int:
+    """Return the closest integer from options to value."""
+    valid = [int(x) for x in options if isinstance(x, (int, float)) and int(x) > 0]
+    if not valid:
+        return value
+    if value in valid:
+        return value
+    return min(valid, key=lambda x: (abs(x - value), x))

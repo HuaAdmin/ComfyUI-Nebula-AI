@@ -1,11 +1,10 @@
-"""Unit tests for ComfyUI-Nebula-AI nodes, media conversions, config, and API client."""
+"""Unit tests for ComfyUI-Nebula-AI nodes, media conversions, config, validation, caching, and API client."""
 
 from __future__ import annotations
 
 import importlib.util
 import io
 import json
-import os
 import sys
 import tempfile
 import unittest
@@ -62,6 +61,9 @@ class FakeResponse:
     def json(self):
         return self._json_data
 
+    def close(self):
+        pass
+
 
 class FakeSession:
     def __init__(self, handler):
@@ -76,9 +78,27 @@ class FakeSession:
         self.calls.append(("POST_MULTIPART", url, data, list((files or {}).keys())))
         return self.handler("POST_MULTIPART", url, data, headers)
 
-    def get(self, url, timeout=None):
-        self.calls.append(("GET_RAW", url, None, None))
-        return self.handler("GET_RAW", url, None, None)
+    def get(self, url, headers=None, timeout=None, stream=False):
+        self.calls.append(("GET_RAW", url, None, headers))
+        return self.handler("GET_RAW", url, None, headers)
+
+
+def _count_expected_widgets(node_cls) -> int:
+    """Count ComfyUI serialized widgets_values slots for a node class (accounting for seed control_after_generate)."""
+    schema = node_cls.INPUT_TYPES()
+    count = 0
+    for section in ("required", "optional"):
+        for name, spec in (schema.get(section) or {}).items():
+            inp_type = spec[0]
+            opts = spec[1] if len(spec) > 1 and isinstance(spec[1], dict) else {}
+            if opts.get("forceInput"):
+                continue
+            is_widget = isinstance(inp_type, list) or inp_type in ("STRING", "INT", "FLOAT", "BOOLEAN")
+            if is_widget:
+                count += 1
+                if name == "seed" and inp_type == "INT":
+                    count += 1  # ComfyUI auto-appends control_after_generate widget
+    return count
 
 
 class TestComfyUINebulaPlugin(unittest.TestCase):
@@ -92,6 +112,9 @@ class TestComfyUINebulaPlugin(unittest.TestCase):
         cls.vid_mod = sys.modules["comfyui_nebula_ai_pkg.nebula_nodes.nodes_video"]
         cls.prompt_mod = sys.modules["comfyui_nebula_ai_pkg.nebula_nodes.nodes_prompt"]
         cls.utils_mod = sys.modules["comfyui_nebula_ai_pkg.nebula_nodes.nodes_utils"]
+
+    def setUp(self):
+        self.client_mod.clear_upload_cache()
 
     def test_comfyui_exports_and_node_contracts(self):
         self.assertEqual(self.pkg.WEB_DIRECTORY, "./web")
@@ -141,14 +164,24 @@ class TestComfyUINebulaPlugin(unittest.TestCase):
             self.assertIn("****", summary["masked_api_key"])
             self.assertNotIn("1234567890", summary["masked_api_key"])
 
-    def test_media_image_mask_and_rgba_roundtrip(self):
+    def test_media_image_mask_upload_encoding_and_rgba_roundtrip(self):
         # RGBA PNG -> RGB [1, H, W, 3] + Mask [1, H, W] (1.0 - alpha)
         rgba_bytes = _make_png_bytes(40, 20, rgba=True)
         rgb, mask = self.media_mod.bytes_to_pil_rgb_and_alpha_mask(rgba_bytes)
         self.assertEqual(rgb.size, (40, 20))
         self.assertEqual(mask.shape, (20, 40))
-        # alpha=128/255 ~= 0.502 => mask = 1 - alpha ~= 0.498
         self.assertAlmostEqual(float(mask[0, 0]), 1.0 - 128.0 / 255.0, places=2)
+
+        # Smart upload encoding: large opaque RGB -> JPEG, transparent RGBA -> PNG
+        large_rgb = Image.new("RGB", (1024, 1024), (100, 150, 200))
+        _, mime_jpg, ext_jpg = self.media_mod.pil_to_upload_bytes(large_rgb)
+        self.assertEqual(mime_jpg, "image/jpeg")
+        self.assertEqual(ext_jpg, "jpg")
+
+        trans_rgba = Image.new("RGBA", (1024, 1024), (100, 150, 200, 120))
+        _, mime_png, ext_png = self.media_mod.pil_to_upload_bytes(trans_rgba)
+        self.assertEqual(mime_png, "image/png")
+        self.assertEqual(ext_png, "png")
 
         # Mixed resolution stacking must not crash
         rgb2, mask2 = self.media_mod.bytes_to_pil_rgb_and_alpha_mask(_make_png_bytes(80, 60, rgba=False))
@@ -187,6 +220,121 @@ class TestComfyUINebulaPlugin(unittest.TestCase):
         self.assertEqual(len(res), 7)
         self.assertAlmostEqual(float(res[1][0, 0, 0, 0]), 0.5, places=3)
         self.assertAlmostEqual(float(res[4][0, 0, 0]), 0.75, places=3)
+
+        # Unpacking a single image must raise a helpful error instead of silent black layers
+        imgs1 = np.zeros((1, 10, 12, 3), dtype=np.float32)
+        masks1 = np.zeros((1, 10, 12), dtype=np.float32)
+        with self.assertRaises(ValueError):
+            unpack_node.unpack(imgs1, masks1)
+
+    def test_upload_sha256_cache_skips_duplicate_uploads(self):
+        upload_calls = []
+
+        def handler(method, url, body, headers):
+            if method == "POST_MULTIPART" and url.endswith("/api/open/v1/assets/upload"):
+                upload_calls.append(url)
+                return FakeResponse(200, {"asset": {"public_url": f"/uploads/ref_{len(upload_calls)}.png"}})
+            return FakeResponse(404, {"error": {"message": url}})
+
+        sess = FakeSession(handler)
+        client = self.client_mod.NebulaClient(
+            override={"api_key": "nb_sk_live_cache_test", "base_url": "https://ainebula.cc"},
+            session=sess,
+        )
+        raw = _make_png_bytes(16, 16)
+        u1 = client.upload_bytes(raw, filename="a.png", mime_type="image/png", asset_type="image")
+        u2 = client.upload_bytes(raw, filename="b.png", mime_type="image/png", asset_type="image")
+        self.assertEqual(u1, u2)
+        self.assertEqual(len(upload_calls), 1)
+
+    def test_image_preflight_validation_blocks_invalid_combos_before_upload(self):
+        node = self.img_mod.NebulaImageGenerate()
+        dummy_cfg = {"api_key": "nb_sk_live_test_key_0001", "base_url": "https://ainebula.cc"}
+        img = np.ones((1, 16, 16, 3), dtype=np.float32) * 0.5
+        mask = np.ones((1, 16, 16), dtype=np.float32)
+
+        # 1. v2i without ref_video_path must fail fast
+        with self.assertRaises(ValueError):
+            node.generate(model="gemini-nano-banana-3", prompt="hi", task_mode="v2i", config=dummy_cfg)
+
+        # 2. Unsupported aspect ratio 1:8 on gpt-image-2.6 must fail fast
+        with self.assertRaises(ValueError):
+            node.generate(model="gpt-image-2.6", prompt="hi", aspect_ratio="1:8", config=dummy_cfg)
+
+        # 3. 8K on gemini-3-pro-image (only supports 1K/2K/4K) must fail fast
+        with self.assertRaises(ValueError):
+            node.generate(model="gemini-3-pro-image", prompt="hi", resolution="8K", config=dummy_cfg)
+
+        # 4. Mask without image_1 must fail fast
+        with self.assertRaises(ValueError):
+            node.generate(model="gemini-nano-banana-3", prompt="hi", mask=mask, config=dummy_cfg)
+
+        # 5. Mask on non-mask model (grok-2-image) must fail fast
+        with self.assertRaises(ValueError):
+            node.generate(model="grok-2-image", prompt="hi", image_1=img, mask=mask, config=dummy_cfg)
+
+        # 6. Exceeding max_ref_images on grok-2-image (max 1) must fail fast
+        with self.assertRaises(ValueError):
+            node.generate(model="grok-2-image", prompt="hi", image_1=img, image_2=img, config=dummy_cfg)
+
+        # 7. output_format=svg on gpt-image-2.6 must fail fast
+        with self.assertRaises(ValueError):
+            node.generate(model="gpt-image-2.6", prompt="hi", output_format="svg", config=dummy_cfg)
+
+        # 8. NebulaImageEdit svg mode must reject with actionable guidance
+        edit_node = self.img_mod.NebulaImageEdit()
+        with self.assertRaises(ValueError):
+            edit_node.edit(image=img, model="gemini-nano-banana-3", edit_mode="svg", prompt="logo", config=dummy_cfg)
+
+    def test_video_preflight_validation_and_extra_key_mapping(self):
+        vnode = self.vid_mod.NebulaVideoGenerate()
+        dummy_cfg = {"api_key": "nb_sk_live_test_key_0001", "base_url": "https://ainebula.cc"}
+        img = np.ones((1, 16, 16, 3), dtype=np.float32) * 0.5
+
+        # 1. flf2v-only model without first_frame fails fast
+        with self.assertRaises(ValueError):
+            vnode.generate_video(model="veo_3_1-lite-hd-fl", prompt="fly", config=dummy_cfg)
+
+        # 2. last_frame without first_frame fails fast
+        with self.assertRaises(ValueError):
+            vnode.generate_video(model="muse-video-v2", prompt="fly", last_frame=img, config=dummy_cfg)
+
+        # 3. Invalid seconds for omni_flash (max 15s) fails fast
+        with self.assertRaises(ValueError):
+            vnode.generate_video(model="omni_flash", prompt="ad", seconds=30, config=dummy_cfg)
+
+        # 4. Invalid resolution for minimax-h3-max (only 480p/768p) fails fast
+        with self.assertRaises(ValueError):
+            vnode.generate_video(model="minimax-h3-max", prompt="fight", resolution="1080p", seconds=6, config=dummy_cfg)
+
+        # 5. Extra key alias translation for Muse, Seedance, and MiniMax
+        muse_caps = self.pkg.nebula_nodes.catalog.get_model_capabilities("muse-video-v2")
+        muse_extra = self.vid_mod._normalize_video_extra(
+            "muse-video-v2", {"muse_style": "ecommerce", "muse_video_mode": "first_frame"}, False, muse_caps
+        )
+        self.assertEqual(muse_extra["audio"], False)
+        self.assertEqual(muse_extra["style"], "ecommerce")
+        self.assertEqual(muse_extra["video_mode"], "first_frame")
+        self.assertNotIn("muse_audio", muse_extra)
+
+        seed_caps = self.pkg.nebula_nodes.catalog.get_model_capabilities("seedance-video")
+        seed_extra = self.vid_mod._normalize_video_extra("seedance-video", {}, True, seed_caps)
+        self.assertEqual(seed_extra["generate_audio"], True)
+        self.assertNotIn("seedance_audio", seed_extra)
+
+        mm_max_caps = self.pkg.nebula_nodes.catalog.get_model_capabilities("minimax-h3-max")
+        mm_max_extra = self.vid_mod._normalize_video_extra(
+            "minimax-h3-max", {"minimax_speed": 3, "minimax_combat": True}, True, mm_max_caps
+        )
+        self.assertEqual(mm_max_extra["speed"], 3)
+        self.assertEqual(mm_max_extra["combat_enhancement"], True)
+
+        mm_fast_caps = self.pkg.nebula_nodes.catalog.get_model_capabilities("minimax-h3-fast")
+        mm_fast_extra = self.vid_mod._normalize_video_extra(
+            "minimax-h3-fast", {"minimax_speed": 2, "minimax_combat": True}, True, mm_fast_caps
+        )
+        self.assertEqual(mm_fast_extra["speed"], 2)
+        self.assertNotIn("combat_enhancement", mm_fast_extra)
 
     def test_image_generate_end_to_end_mocked(self):
         png_out = _make_png_bytes(32, 32, rgba=True)
@@ -315,6 +463,40 @@ class TestComfyUINebulaPlugin(unittest.TestCase):
                 self.assertTrue(svg_path.exists())
                 self.assertTrue(svg_path.name.endswith(".svg"))
 
+    def test_cost_estimate_flf2v_and_custom_size(self):
+        captured = {}
+
+        def handler(method, url, body, headers):
+            if method == "POST" and url.endswith("/api/open/v1/tasks/estimate"):
+                captured["body"] = body
+                return FakeResponse(
+                    200,
+                    {
+                        "estimate": {
+                            "total_cost_points": 60,
+                            "points_balance": 500,
+                            "can_submit_now": True,
+                        }
+                    },
+                )
+            return FakeResponse(404, {"error": {"message": url}})
+
+        fake_session = FakeSession(handler)
+        orig_cls = self.utils_mod.NebulaClient
+        with patch.object(self.utils_mod, "NebulaClient", side_effect=lambda *a, **kw: orig_cls(*a, session=fake_session, **kw)):
+            est_node = self.utils_mod.NebulaCostEstimate()
+            pts, can_sub, _ = est_node.estimate(
+                model="veo_3_1-lite-hd-fl",
+                task_mode="flf2v",
+                custom_size="1920x1080",
+                config={"api_key": "nb_sk_live_test_key_0001", "base_url": "https://ainebula.cc"},
+            )["result"]
+            self.assertEqual(pts, 60)
+            self.assertTrue(can_sub)
+            self.assertEqual(captured["body"]["params"]["custom_size"], "1920x1080")
+            self.assertTrue(captured["body"]["params"]["first_last_frame"])
+            self.assertTrue(len(captured["body"]["params"]["images"]) >= 1)
+
     def test_ascii_filename_sanitization_and_video_prompt_tier(self):
         sanitize = self.client_mod._sanitize_ascii_filename
         self.assertEqual(sanitize("旗袍热舞首帧.png", "first_frame.png"), "first_frame.png")
@@ -346,7 +528,7 @@ class TestComfyUINebulaPlugin(unittest.TestCase):
             self.assertEqual(captured["body"]["director_params"]["prompt_tier"], "strong_motion")
             self.assertEqual(captured["body"]["director_params"]["audio"], True)
 
-    def test_locales_and_example_workflows_are_valid_json(self):
+    def test_locales_and_example_workflows_are_valid_and_aligned(self):
         mappings = self.pkg.NODE_CLASS_MAPPINGS
         for loc_file in (REPO_ROOT / "locales").rglob("*.json"):
             data = json.loads(loc_file.read_text(encoding="utf-8"))
@@ -361,6 +543,21 @@ class TestComfyUINebulaPlugin(unittest.TestCase):
                 t = node.get("type", "")
                 if t.startswith("Nebula"):
                     self.assertIn(t, mappings, f"Workflow {wf.name} references unknown node {t}")
+                    cls = mappings[t]
+                    expected_widgets = _count_expected_widgets(cls)
+                    actual_widgets = len(node.get("widgets_values") or [])
+                    self.assertEqual(
+                        actual_widgets,
+                        expected_widgets,
+                        f"Workflow {wf.name} node {t} widgets_values count mismatch: got {actual_widgets}, expected {expected_widgets}",
+                    )
+                    expected_outputs = len(cls.RETURN_TYPES)
+                    actual_outputs = len(node.get("outputs") or [])
+                    self.assertEqual(
+                        actual_outputs,
+                        expected_outputs,
+                        f"Workflow {wf.name} node {t} outputs count mismatch: got {actual_outputs}, expected {expected_outputs}",
+                    )
 
 
 if __name__ == "__main__":

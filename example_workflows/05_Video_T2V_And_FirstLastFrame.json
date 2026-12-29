@@ -16,7 +16,8 @@
         { "name": "preview_frame", "type": "IMAGE", "links": [1], "slot_index": 1 },
         { "name": "video_path", "type": "STRING", "links": null },
         { "name": "video_url", "type": "STRING", "links": null },
-        { "name": "task_info", "type": "STRING", "links": null }
+        { "name": "task_info", "type": "STRING", "links": null },
+        { "name": "last_frame", "type": "IMAGE", "links": null }
       ],
       "properties": { "Node name for S&R": "NebulaVideoGenerate" },
       "widgets_values": [
@@ -32,6 +33,7 @@
         "1920x1080",
         true,
         false,
+        "auto",
         "NebulaVideo",
         ""
       ]

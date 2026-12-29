@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from .catalog import get_model_codes
 from .client import NebulaClient
-from .media import pil_to_png_bytes, tensor_image_to_pil_list
+from .media import pil_to_upload_bytes, tensor_image_to_pil_list
 
 
 class NebulaPromptOptimize:
@@ -116,19 +116,16 @@ class NebulaPromptOptimize:
 
         client = NebulaClient(override=config)
 
-        uploaded_urls: List[str] = []
+        upload_specs: List[Tuple[bytes, str, str, str]] = []
         for idx, img_t in enumerate((ref_image_1, ref_image_2)):
             if img_t is None:
                 continue
             pils = tensor_image_to_pil_list(img_t)
             if pils:
-                u = client.upload_bytes(
-                    pil_to_png_bytes(pils[0]),
-                    filename=f"opt_ref_{idx + 1}.png",
-                    mime_type="image/png",
-                    asset_type="image",
-                )
-                uploaded_urls.append(u)
+                raw, mime, ext = pil_to_upload_bytes(pils[0], preserve_alpha=False)
+                upload_specs.append((raw, f"opt_ref_{idx + 1}.{ext}", mime, "image"))
+
+        uploaded_urls = client.upload_many(upload_specs, max_workers=2) if upload_specs else []
 
         payload: Dict[str, Any] = {
             "studio_type": studio_type,
